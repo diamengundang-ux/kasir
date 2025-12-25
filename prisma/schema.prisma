@@ -1,0 +1,161 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?
+  published Boolean  @default(false)
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Karyawan/Admin
+model Employee {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  pin       String   // 4 digit PIN
+  role      Role     @default(KARYAWAN)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sales     Sale[]
+}
+
+// Kategori Menu
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  menuItems   MenuItem[]
+}
+
+// Menu Items (Bakso, Minuman, dll)
+model MenuItem {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  categoryId String
+  imageUrl    String?
+  isAvailable Boolean  @default(true)
+  stock       Int      @default(0)
+  minStock    Int      @default(5) // Alert jika stok <= minStock
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  category    Category @relation(fields: [categoryId], references: [id])
+  stockLogs   StockLog[]
+  saleItems   SaleItem[]
+}
+
+// Log perubahan stok
+model StockLog {
+  id          String      @id @default(cuid())
+  menuItemId  String
+  type        StockType
+  quantity    Int
+  description String?
+  createdAt   DateTime    @default(now())
+  menuItem    MenuItem    @relation(fields: [menuItemId], references: [id])
+}
+
+// Transaksi Penjualan
+model Sale {
+  id            String    @id @default(cuid())
+  invoiceNumber String    @unique
+  employeeId    String
+  subtotal      Float
+  tax           Float     @default(0)
+  discount      Float     @default(0)
+  totalAmount   Float
+  paymentMethod String?
+  paymentStatus PaymentStatus @default(PENDING)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  employee      Employee  @relation(fields: [employeeId], references: [id])
+  items         SaleItem[]
+}
+
+// Detail item dalam penjualan
+model SaleItem {
+  id         String   @id @default(cuid())
+  saleId     String
+  menuItemId String
+  quantity   Int
+  unitPrice  Float
+  totalPrice Float
+  sale       Sale     @relation(fields: [saleId], references: [id])
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+}
+
+// Promo/Diskon
+model Promo {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  type        PromoType
+  value       Float      // Percentage atau nominal
+  minPurchase Float?     // Minimum pembelian untuk promo
+  maxDiscount Float?     // Maksimal diskon
+  isActive    Boolean    @default(true)
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+// Settings aplikasi
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Role {
+  ADMIN
+  KARYAWAN
+}
+
+enum StockType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum PromoType {
+  PERCENTAGE
+  NOMINAL
+  BUY1GET1
+}
